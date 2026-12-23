@@ -1,0 +1,104 @@
+name: Build generic Blood compiler
+
+on:
+  workflow_dispatch:
+    inputs:
+      blood_ref:
+        description: 'anomalyco/blood ref (tag or branch)'
+        required: false
+        default: 'v0.0.19'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout Blood source
+        uses: actions/checkout@v4
+        with:
+          repository: anomalyco/blood
+          ref: ${{ inputs.blood_ref || 'v0.0.19' }}
+          path: blood-src
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y clang
+          fi
+          clang --version | head -n 1
+          objdump --version | head -n 1
+
+      - name: Install seed Blood
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh --version 0.0.19
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          "$HOME/.blood/bin/blood" --version
+
+      - name: Build generic compiler
+        working-directory: blood-src
+        env:
+          BLOOD_CPU: generic
+          BLOOD_JOBS: "2"
+        run: |
+          set -euo pipefail
+          blood load --stage-only .
+          blood build blood.drive.main -o /tmp/blood-generic
+          ls -lh /tmp/blood-generic
+
+      - name: Verify generic codegen
+        run: |
+          set -euo pipefail
+          if objdump -d /tmp/blood-generic | grep -q '%ymm'; then
+            echo "error: generic compiler contains AVX/ymm instructions" >&2
+            exit 1
+          fi
+          /tmp/blood-generic --version
+
+      - name: Build sealed std-store
+        working-directory: blood-src
+        env:
+          BLOOD_CPU: generic
+          BLOOD_JOBS: "2"
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/std-store
+          /tmp/blood-generic build --std-store /tmp/std-store
+          test -s /tmp/std-store/sysroot.k2
+          du -sh /tmp/std-store
+
+      - name: Package artifact
+        run: |
+          set -euo pipefail
+          ver=$(/tmp/blood-generic --version | awk '{print $2}')
+          name="blood-$ver-linux-x86_64-generic"
+          pkg="/tmp/pkg/$name"
+          mkdir -p "$pkg" dist
+          cp /tmp/blood-generic "$pkg/blood"
+          cp -a /tmp/std-store "$pkg/std-store"
+          cp -a "$HOME/.blood/toolchains/v0.0.19/share" "$pkg/share"
+          cp blood-src/LICENSE blood-src/README.md blood-src/THIRD-PARTY-NOTICES.md blood-src/UNICODE-LICENSE.txt "$pkg/"
+          chmod +x "$pkg/blood"
+          tar -C /tmp/pkg -czf "dist/$name.tar.gz" "$name"
+          sha256sum "dist/$name.tar.gz" > "dist/$name.tar.gz.sha256"
+          cat "dist/$name.tar.gz.sha256"
+          ls -lh dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blood-generic-linux-x86_64
+          path: |
+            dist/blood-*-linux-x86_64-generic.tar.gz
+            dist/blood-*-linux-x86_64-generic.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

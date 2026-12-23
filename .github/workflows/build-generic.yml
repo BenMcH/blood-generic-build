@@ -89,7 +89,7 @@ jobs:
           cp blood-src/LICENSE blood-src/README.md blood-src/THIRD-PARTY-NOTICES.md blood-src/UNICODE-LICENSE.txt "$pkg/"
           chmod +x "$pkg/blood"
           tar -C /tmp/pkg -czf "dist/$name.tar.gz" "$name"
-          sha256sum "dist/$name.tar.gz" > "dist/$name.tar.gz.sha256"
+          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
           cat "dist/$name.tar.gz.sha256"
           ls -lh dist
 

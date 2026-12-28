@@ -1,4 +1,4 @@
-name: Build generic Blood compiler
+name: Build x86-64-v2 Blood compiler
 
 on:
   workflow_dispatch:
@@ -44,47 +44,47 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           "$HOME/.blood/bin/blood" --version
 
-      - name: Build generic compiler
+      - name: Build x86-64-v2 compiler
         working-directory: blood-src
         env:
-          BLOOD_CPU: generic
+          BLOOD_CPU: x86-64-v2
           BLOOD_JOBS: "2"
         run: |
           set -euo pipefail
           sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
           cd "$RUNNER_TEMP/bootstrap-ws"
-          blood build blood.drive.main -o /tmp/blood-generic
-          ls -lh /tmp/blood-generic
+          blood build blood.drive.main -o /tmp/blood-x86-64-v2
+          ls -lh /tmp/blood-x86-64-v2
 
-      - name: Verify generic codegen
+      - name: Verify x86-64-v2 codegen
         run: |
           set -euo pipefail
-          if objdump -d /tmp/blood-generic | grep '%ymm' >/dev/null; then
-            echo "error: generic compiler contains AVX/ymm instructions" >&2
+          if objdump -d /tmp/blood-x86-64-v2 | grep -Eq '%ymm|%zmm|%k[0-7]|\tv[a-z0-9]+'; then
+            echo "error: x86-64-v2 compiler contains AVX/AVX2/AVX-512 instructions" >&2
             exit 1
           fi
-          /tmp/blood-generic --version
+          /tmp/blood-x86-64-v2 --version
 
       - name: Build sealed std-store
         working-directory: blood-src
         env:
-          BLOOD_CPU: generic
+          BLOOD_CPU: x86-64-v2
           BLOOD_JOBS: "2"
         run: |
           set -euo pipefail
           rm -rf /tmp/std-store
-          /tmp/blood-generic build --std-store /tmp/std-store
+          /tmp/blood-x86-64-v2 build --std-store /tmp/std-store
           test -s /tmp/std-store/sysroot.k2
           du -sh /tmp/std-store
 
       - name: Package artifact
         run: |
           set -euo pipefail
-          ver=$(/tmp/blood-generic --version | awk '{print $2}')
-          name="blood-$ver-linux-x86_64-generic"
+          ver=$(/tmp/blood-x86-64-v2 --version | awk '{print $2}')
+          name="blood-$ver-linux-x86_64-v2"
           pkg="/tmp/pkg/$name"
           mkdir -p "$pkg" dist
-          cp /tmp/blood-generic "$pkg/blood"
+          cp /tmp/blood-x86-64-v2 "$pkg/blood"
           cp -a /tmp/std-store "$pkg/std-store"
           cp -a "$HOME/.blood/toolchains/v0.0.26/share" "$pkg/share"
           cp blood-src/LICENSE blood-src/README.md blood-src/THIRD-PARTY-NOTICES.md blood-src/UNICODE-LICENSE.txt "$pkg/"
@@ -97,9 +97,9 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: blood-generic-linux-x86_64
+          name: blood-x86-64-v2-linux-x86_64
           path: |
-            dist/blood-*-linux-x86_64-generic.tar.gz
-            dist/blood-*-linux-x86_64-generic.tar.gz.sha256
+            dist/blood-*-linux-x86_64-v2.tar.gz
+            dist/blood-*-linux-x86_64-v2.tar.gz.sha256
           if-no-files-found: error
           retention-days: 30

@@ -6,7 +6,7 @@ on:
       blood_ref:
         description: 'anomalyco/blood ref (tag or branch)'
         required: false
-        default: 'v0.0.27'
+        default: 'v0.0.28'
   push:
     branches: [main]
 
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: anomalyco/blood
-          ref: ${{ inputs.blood_ref || 'v0.0.27' }}
+          ref: ${{ inputs.blood_ref || 'v0.0.28' }}
           path: blood-src
           fetch-depth: 1
 
@@ -39,8 +39,8 @@ jobs:
       - name: Install seed Blood
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.27/tools/install/install.sh -o /tmp/install.sh
-          sh /tmp/install.sh --version 0.0.27
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh --version 0.0.28
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           "$HOME/.blood/bin/blood" --version
 
@@ -86,7 +86,7 @@ jobs:
           mkdir -p "$pkg" dist
           cp /tmp/blood-x86-64-v2 "$pkg/blood"
           cp -a /tmp/std-store "$pkg/std-store"
-          cp -a "$HOME/.blood/toolchains/v0.0.27/share" "$pkg/share"
+          cp -a "$HOME/.blood/toolchains/v0.0.28/share" "$pkg/share"
           cp blood-src/LICENSE blood-src/README.md blood-src/THIRD-PARTY-NOTICES.md blood-src/UNICODE-LICENSE.txt "$pkg/"
           chmod +x "$pkg/blood"
           tar -C /tmp/pkg -czf "dist/$name.tar.gz" "$name"

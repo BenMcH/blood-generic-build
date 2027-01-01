@@ -8,7 +8,7 @@ baseline x86-64 ISA but enables SSE4.2 and POPCNT, so it is slightly faster than
 ## Run
 
 - Push to `main`, or use **Actions → Build x86-64-v2 Blood compiler → Run workflow**.
-- `blood_ref` selects the `anomalyco/blood` tag/branch to build (default `v0.0.28`).
+- `blood_ref` selects the `anomalyco/blood` tag/branch to build (default `v0.0.30`).
 
 ## Download
 
